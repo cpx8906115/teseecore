@@ -125,20 +125,20 @@ func loginReq(user, pw string) *http.Request {
 func TestLoginLockout(t *testing.T) {
 	st := newFakeStore()
 	hash, _ := HashPassword("correct-password")
-	_, _ = st.CreateUserWithRole(context.Background(), "davide", hash, true)
+	_, _ = st.CreateUserWithRole(context.Background(), "admin", hash, true)
 	_, _ = st.CreateUserWithRole(context.Background(), "guest", hash, false)
 	a := New(st, false, "tesea_session")
 
 	for i := 0; i < 9; i++ {
 		rec := httptest.NewRecorder()
-		a.HandleLogin(rec, loginReq("davide", "wrong-password"))
+		a.HandleLogin(rec, loginReq("admin", "wrong-password"))
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("failure %d: %d", i, rec.Code)
 		}
 	}
 	// Success clears: next failures start from zero.
 	rec := httptest.NewRecorder()
-	a.HandleLogin(rec, loginReq("davide", "correct-password"))
+	a.HandleLogin(rec, loginReq("admin", "correct-password"))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("login after 9 failures: %d", rec.Code)
 	}
@@ -147,13 +147,13 @@ func TestLoginLockout(t *testing.T) {
 	}
 	for i := 0; i < 10; i++ {
 		rec := httptest.NewRecorder()
-		a.HandleLogin(rec, loginReq("davide", "wrong-password"))
+		a.HandleLogin(rec, loginReq("admin", "wrong-password"))
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("post-clear failure %d: %d", i, rec.Code)
 		}
 	}
 	rec = httptest.NewRecorder()
-	a.HandleLogin(rec, loginReq("davide", "correct-password"))
+	a.HandleLogin(rec, loginReq("admin", "correct-password"))
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("locked login: %d, want 429", rec.Code)
 	}
@@ -164,7 +164,7 @@ func TestLoginLockout(t *testing.T) {
 	rec = httptest.NewRecorder()
 	a.HandleLogin(rec, loginReq("guest", "correct-password"))
 	if rec.Code != http.StatusOK {
-		t.Fatalf("guest login while davide locked: %d", rec.Code)
+		t.Fatalf("guest login while admin locked: %d", rec.Code)
 	}
 	// Unknown user: generic 401 (no enumeration).
 	rec = httptest.NewRecorder()
@@ -180,7 +180,7 @@ func TestSetupOnceAndRequireAdmin(t *testing.T) {
 	a := New(st, false, "teseo_session")
 	setup := func() *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", "/setup",
-			strings.NewReader(`{"username":"davide","password":"password-123"}`))
+			strings.NewReader(`{"username":"admin","password":"password-123"}`))
 		req.RemoteAddr = "192.0.2.1:1234"
 		rec := httptest.NewRecorder()
 		a.HandleSetup(rec, req)
@@ -240,7 +240,7 @@ func consume(a *Service, token string) *httptest.ResponseRecorder {
 
 func TestSSOJumpAndReplay(t *testing.T) {
 	issuer, verifier, st := ssoPair()
-	token, err := issuer.issueSSOToken(&User{Username: "davide", IsAdmin: true})
+	token, err := issuer.issueSSOToken(&User{Username: "admin", IsAdmin: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func TestSSOJumpAndReplay(t *testing.T) {
 	if !strings.Contains(rec.Header().Get("Set-Cookie"), "tesea_session=") {
 		t.Fatalf("no session cookie: %q", rec.Header().Get("Set-Cookie"))
 	}
-	u, err := st.UserByName(context.Background(), "davide")
+	u, err := st.UserByName(context.Background(), "admin")
 	if err != nil || !u.IsAdmin {
 		t.Fatalf("mapped user: %+v err=%v", u, err)
 	}
@@ -285,7 +285,7 @@ func TestSSOExistingUserKeepsRole(t *testing.T) {
 
 func TestSSORejectsBadTokens(t *testing.T) {
 	issuer, verifier, _ := ssoPair()
-	good, err := issuer.issueSSOToken(&User{Username: "davide", IsAdmin: true})
+	good, err := issuer.issueSSOToken(&User{Username: "admin", IsAdmin: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +302,7 @@ func TestSSORejectsBadTokens(t *testing.T) {
 		t.Error("wrong-secret token verified")
 	}
 	expired := signClaims(t, issuer, ssoClaims{
-		Iss: "teseo", Aud: "tesea", Sub: "davide", Admin: true,
+		Iss: "teseo", Aud: "tesea", Sub: "admin", Admin: true,
 		Iat: time.Now().Add(-2 * time.Minute).Unix(),
 		Exp: time.Now().Add(-time.Minute).Unix(), Jti: "expired-jti",
 	})

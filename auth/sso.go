@@ -1,6 +1,6 @@
 package auth
 
-// SSO one-time tokens between Tesea and Teseo (Davide 2026-12-15
+// SSO one-time tokens between Tesea and Teseo (2026-12-15
 // B组): the sidebar jump should not need a second login. The issuer
 // (the app the user is already logged into) mints a short-lived
 // HMAC-SHA256-signed token; the peer verifies the signature, the
